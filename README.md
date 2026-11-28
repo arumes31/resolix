@@ -1,21 +1,43 @@
+<p align="center">
+  <img src="./assets/readme/hero.svg" width="100%" alt="Resolix: DNS clients on a tailnet query Resolix, which filters, rewrites and caches before forwarding to encrypted upstreams">
+</p>
+
+<p align="center">
+  <a href="https://github.com/arumes31/resolix/actions/workflows/go-checks.yml"><img alt="Go checks" src="https://img.shields.io/github/actions/workflow/status/arumes31/resolix/go-checks.yml?branch=main&label=checks&style=flat-square"></a>
+  <a href="https://go.dev/"><img alt="Go version" src="https://img.shields.io/github/go-mod/go-version/arumes31/resolix?filename=webgui%2Fgo.mod&style=flat-square"></a>
+  <a href="https://github.com/arumes31/resolix/releases/latest"><img alt="Latest release" src="https://img.shields.io/github/v/release/arumes31/resolix?style=flat-square"></a>
+  <a href="https://github.com/arumes31/resolix/pkgs/container/resolix"><img alt="Container" src="https://img.shields.io/badge/GHCR-ghcr.io%2Farumes31%2Fresolix-2496ED?style=flat-square&logo=docker"></a>
+  <a href="LICENSE"><img alt="License" src="https://img.shields.io/github/license/arumes31/resolix?style=flat-square"></a>
+</p>
+
+<p align="center">
+  <a href="#quick-start">Quick start</a> ·
+  <a href="#architecture">Architecture</a> ·
+  <a href="#web-interface">Web interface</a> ·
+  <a href="#configuration-reference">Configuration</a> ·
+  <a href="#troubleshooting">Troubleshooting</a>
+</p>
+
 # Resolix
 
-[![Go checks](https://img.shields.io/github/actions/workflow/status/arumes31/resolix/go-checks.yml?branch=main&label=checks&style=flat-square)](https://github.com/arumes31/resolix/actions/workflows/go-checks.yml)
-[![Go version](https://img.shields.io/github/go-mod/go-version/arumes31/resolix?filename=webgui%2Fgo.mod&style=flat-square)](https://go.dev/)
-[![Latest release](https://img.shields.io/github/v/release/arumes31/resolix?style=flat-square)](https://github.com/arumes31/resolix/releases/latest)
-[![Container](https://img.shields.io/badge/GHCR-ghcr.io%2Farumes31%2Fresolix-2496ED?style=flat-square&logo=docker)](https://github.com/arumes31/resolix/pkgs/container/resolix)
-[![License](https://img.shields.io/github/license/arumes31/resolix?style=flat-square)](LICENSE)
-
-Resolix is a self-hosted DNS control plane for Tailscale networks. One Go service provides DNS filtering, typed rewrites, encrypted DNS, per-client policy, distributed configuration, query history, and a live operations dashboard.
+Resolix is a self-hosted DNS resolver and control plane for Tailscale networks. Run one container per node: it answers DNS for your tailnet and LAN, blocks and rewrites what you tell it to, and gives you one dashboard and one configuration editor for every node in the cluster.
 
 ## What you get
 
+**Resolve**
+
 - Embedded UDP/TCP DNS server built with [`miekg/dns`](https://github.com/miekg/dns); no dnsmasq sidecar.
 - UDP, TCP, DNS-over-TLS, and DNS-over-HTTPS upstreams with strict, parallel, and load-balanced selection.
+- In-memory TTL-aware cache with negative/SERVFAIL caching, request coalescing, prefetch, optimistic stale refresh, targeted invalidation, and per-record-type metrics.
+
+**Filter and rewrite**
+
 - First-class DNS blocklists and allowlists using Adblock, hosts, plain-domain, and RE2 rules; URL subscriptions support ETag/Last-Modified and keep the last good copy.
 - Source-aware A/AAAA/CNAME/PTR/MX/TXT/SRV and RCODE rewrites, safe search, private PTR, DNS64, DNSSEC passthrough, ACLs, and rate limiting.
 - Per-client filtering, safe search, upstreams, and query-log/statistics exclusions.
-- In-memory TTL-aware cache with negative/SERVFAIL caching, request coalescing, prefetch, optimistic stale refresh, targeted invalidation, and per-record-type metrics.
+
+**Operate**
+
 - SQLite history with incremental hourly aggregates, keyset filtering, bounded asynchronous batching, live SSE updates, storage pressure metrics, and retention maintenance.
 - A dedicated `/config` control plane for upstreams, routes, blocklists, allowlists, custom rules, rewrites, clients, and cache management.
 - Controller/Agent clusters with content-addressed configuration snapshots and visible revision drift.
@@ -244,6 +266,9 @@ The **Allowlists** panel accepts hosted Adblock, hosts-file, and plain-domain li
 
 ### Node, web, and cluster
 
+<details>
+<summary>Show variables</summary>
+
 | Variable | Description | Default |
 | --- | --- | --- |
 | `MODE` | `controller` or `agent` | `controller` |
@@ -272,7 +297,12 @@ The **Allowlists** panel accepts hosted Adblock, hosts-file, and plain-domain li
 | `HTTP_SHUTDOWN_TIMEOUT` | Graceful HTTP shutdown timeout | `10s` |
 | `SSE_KEEPALIVE_INTERVAL` | Live-event keepalive interval | `30s` |
 
+</details>
+
 ### DNS listeners, access, and encrypted DNS
+
+<details>
+<summary>Show variables</summary>
 
 | Variable | Description | Default |
 | --- | --- | --- |
@@ -297,7 +327,12 @@ The **Allowlists** panel accepts hosted Adblock, hosts-file, and plain-domain li
 | `DOT_PORT` | DoT port | `853` |
 | `TLS_CERT_FILE` / `TLS_KEY_FILE` | PEM certificate chain and private key | unset |
 
+</details>
+
 ### Upstreams, routing, and cache
+
+<details>
+<summary>Show variables</summary>
 
 | Variable | Description | Default |
 | --- | --- | --- |
@@ -319,7 +354,12 @@ The **Allowlists** panel accepts hosted Adblock, hosts-file, and plain-domain li
 | `DNS64` | Synthesize AAAA after empty AAAA responses | `false` |
 | `DNS64_PREFIXES` | Comma/space-separated IPv6 `/96` synthesis prefixes | `64:ff9b::/96` |
 
+</details>
+
 ### Filtering, rewrites, and clients
+
+<details>
+<summary>Show variables</summary>
 
 | Variable | Description | Default |
 | --- | --- | --- |
@@ -345,9 +385,14 @@ The **Allowlists** panel accepts hosted Adblock, hosts-file, and plain-domain li
 | `MAGICDNS_TTL` | TTL for imported A and AAAA answers | `60` |
 | `MAGICDNS_STATE_FILE` | Last-good imported record snapshot under `CONFIG_DIR` | `magicdns.json` |
 
+</details>
+
 Rewrites created in `/config` can apply to every client, only Tailscale address space (`100.64.0.0/10` and `fd7a:115c:a1e0::/48`), or custom IPv4/IPv6 CIDRs. Queries from other sources skip the rewrite and continue through normal filtering, cache, and upstream resolution. These restrictions are included in controller snapshots and synchronized to agents.
 
 ### Storage, logging, and synchronization
+
+<details>
+<summary>Show variables</summary>
 
 | Variable | Description | Default |
 | --- | --- | --- |
@@ -369,6 +414,8 @@ Rewrites created in `/config` can apply to every client, only Tailscale address 
 | `SYNC_UPSTREAM_HEALTH_INTERVAL` | Upstream-health synchronization interval | `1m` |
 | `NODE_OFFLINE_THRESHOLD` | Time without heartbeat before an agent is offline | `90s` |
 | `CLEANUP_INTERVAL` | Pending-query cleanup interval | `1h` |
+
+</details>
 
 See [`.env.example`](.env.example) for a copyable configuration with comments.
 

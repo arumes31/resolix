@@ -22,6 +22,10 @@
 
 Resolix is a self-hosted DNS resolver and control plane for Tailscale networks. Run one container per node: it answers DNS for your tailnet and LAN, blocks and rewrites what you tell it to, and gives you one dashboard and one configuration editor for every node in the cluster.
 
+<p align="center">
+  <img src="./assets/readme/dashboard.png" width="100%" alt="Resolix operations dashboard showing query volume, blocked-query rate, cache hit rate, query outcomes, and top blocked domains">
+</p>
+
 ## What you get
 
 **Resolve**

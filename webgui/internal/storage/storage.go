@@ -26,7 +26,11 @@ const (
 	// per-client rolling counters. Admitting a new identity at capacity evicts
 	// the least recently seen clientStatsEvictFraction of identities at once
 	// so the sort cost is amortized across many admissions.
-	maxClientStats           = 8192
+	maxClientStats = 8192
+	// maxTypeCounts bounds the per-query-type counters; overflowStatsKey
+	// collects whatever no longer fits a bounded statistics map.
+	maxTypeCounts            = 256
+	overflowStatsKey         = "other"
 	clientStatsEvictFraction = 8
 )
 
@@ -357,6 +361,13 @@ func (s *Store) AddEvent(e models.QueryEvent) models.QueryEvent {
 		nodeName = "local"
 	}
 	if s.nodeRPMBuckets[nodeName] == nil {
+		// Node names arrive from agents: fold the overflow into one bucket
+		// instead of growing these maps without limit.
+		if len(s.nodeRPMBuckets) >= MaxNodeStatuses {
+			nodeName = overflowStatsKey
+		}
+	}
+	if s.nodeRPMBuckets[nodeName] == nil {
 		s.nodeRPMBuckets[nodeName] = &[60]int{}
 		s.nodeRPMTimes[nodeName] = &[60]int64{}
 		s.nodeRPHBuckets[nodeName] = &[60]int{}
@@ -376,7 +387,11 @@ func (s *Store) AddEvent(e models.QueryEvent) models.QueryEvent {
 	}
 
 	// UX tracking
-	s.typeCounts[e.Type]++
+	if _, known := s.typeCounts[e.Type]; !known && len(s.typeCounts) >= maxTypeCounts {
+		s.typeCounts[overflowStatsKey]++
+	} else {
+		s.typeCounts[e.Type]++
+	}
 	if s.clientRPMBuckets[e.ClientIP] == nil {
 		if len(s.clientLastSeen) >= maxClientStats {
 			s.evictClientStatsLocked()

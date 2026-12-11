@@ -63,6 +63,10 @@ func (s *Server) handleIngest(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, apperr.NewErrParseFailed("payload too large or bad request", err).Error(), http.StatusBadRequest)
 		return
 	}
+	if len(payload.Node) > maxNodeIdentityLength {
+		http.Error(w, "invalid node identity", http.StatusBadRequest)
+		return
+	}
 	identity := requestNodeIdentity(r, payload.Node)
 	if identity != "" && s.store.IsNodeTombstoned(identity) {
 		http.Error(w, "node is decommissioned", http.StatusGone)
@@ -94,11 +98,53 @@ func (s *Server) handleIngest(w http.ResponseWriter, r *http.Request) {
 	for _, l := range payload.Batch {
 		processLine(l)
 	}
-	if len(payload.Health) > 0 {
-		s.store.SetUpstreamHealth(identity, payload.Health)
-	}
+	s.storeNodeHealth(identity, payload.Health)
 
 	w.WriteHeader(http.StatusNoContent)
+}
+
+// Agent-supplied strings are retained in memory and SQLite, so they are
+// clamped rather than trusted. Oversized values are truncated instead of
+// rejected so one odd event cannot wedge an agent's retry backlog.
+const (
+	maxIngestTextLength  = 512
+	maxNodeHealthEntries = 64
+	maxNodeHealthKey     = 255
+)
+
+func truncateString(value string, limit int) string {
+	if len(value) > limit {
+		return value[:limit]
+	}
+	return value
+}
+
+func clampIngestEvent(event *models.QueryEvent) {
+	event.Type = truncateString(event.Type, 16)
+	event.ClientIP = truncateString(event.ClientIP, 64)
+	event.ID = truncateString(event.ID, 64)
+	for _, field := range []*string{
+		&event.Upstream, &event.Alias, &event.DNSSEC, &event.ClientHostname, &event.ResponseCode,
+		&event.MatchedRule, &event.BlockReason, &event.CacheStatus, &event.NegativeSOA,
+	} {
+		*field = truncateString(*field, maxIngestTextLength)
+	}
+}
+
+// storeNodeHealth records agent-reported upstream health. It only accepts a
+// bounded map from an identity already in the node inventory, and never one
+// claiming this node's own name: the local pool reads its health from that key.
+func (s *Server) storeNodeHealth(identity string, health map[string]float64) {
+	if len(health) == 0 || len(health) > maxNodeHealthEntries ||
+		identity == "" || identity == s.cfg.NodeName || s.store.GetNodeStatus(identity) == nil {
+		return
+	}
+	for name := range health {
+		if len(name) > maxNodeHealthKey {
+			return
+		}
+	}
+	s.store.SetUpstreamHealth(identity, health)
 }
 
 func readRequestBody(w http.ResponseWriter, r *http.Request, maxBytes int64) ([]byte, error) {
@@ -141,6 +187,11 @@ func (s *Server) handleIngestEvents(w http.ResponseWriter, r *http.Request, body
 		return
 	}
 	for i := range events {
+		clampIngestEvent(&events[i])
+		if len(events[i].Node) > maxNodeIdentityLength {
+			http.Error(w, "invalid node identity", http.StatusBadRequest)
+			return
+		}
 		if !parser.ValidDomain(events[i].Domain) {
 			http.Error(w, "invalid event domain", http.StatusBadRequest)
 			return

@@ -622,7 +622,11 @@ func (s *Server) handleLogin(w http.ResponseWriter, r *http.Request) {
 		username := r.FormValue("username")
 		password := r.FormValue("password")
 
-		if username == s.cfg.WebUsername && checkPassword(s.hashedPassword, password) {
+		// Always run bcrypt and compare the username in constant time so the
+		// response time does not reveal whether the username exists.
+		userOK := subtle.ConstantTimeCompare([]byte(username), []byte(s.cfg.WebUsername)) == 1
+		passOK := checkPassword(s.hashedPassword, password)
+		if userOK && passOK {
 			sessionToken, err := s.newSession()
 			if err != nil {
 				log.Printf("Session token generation error: %v", err)

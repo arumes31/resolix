@@ -3,12 +3,16 @@ services:
     build: .
     container_name: resolix
     read_only: true
+    security_opt:
+      - no-new-privileges:true
     tmpfs:
       - /tmp:rw,noexec,nosuid,nodev,size=32m
       - /var/run/tailscale:rw,nosuid,nodev,size=8m,mode=0750
     environment:
       - TS_AUTHKEY=${TS_AUTHKEY}
       - TS_AUTHKEY_FILE=${TS_AUTHKEY_FILE:-}
+      - RESOLIX_UID=${RESOLIX_UID:-}
+      - RESOLIX_GID=${RESOLIX_GID:-}
       - DOMAINS=.overridedomain.local:100.77.35.105,override1.example.com:100.83.17.42
       - UPSTREAM_DNS=8.8.8.8 8.8.4.4
       - HEALTHCHECK_DOMAIN=google.com

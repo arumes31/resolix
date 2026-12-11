@@ -24,7 +24,9 @@ trap 'cleanup; exit 143' SIGINT SIGTERM
 UPSTREAM_DNS=$(echo "$UPSTREAM_DNS" | tr -d '\r' | xargs)
 HEALTHCHECK_DOMAIN=$(echo "$HEALTHCHECK_DOMAIN" | tr -d '\r' | xargs)
 DOMAINS=$(echo "$DOMAINS" | tr -d '\r' | xargs)
-TS_AUTHKEY=$(echo "$TS_AUTHKEY" | tr -d '\r' | xargs)
+# Trimmed with builtins: piping the key through xargs would put it in a
+# process argument list.
+TS_AUTHKEY=${TS_AUTHKEY//[$'\r\n\t ']/}
 NODE_NAME=$(echo "${NODE_NAME:-resolix}" | tr -d '\r' | xargs)
 export NODE_NAME
 

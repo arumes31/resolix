@@ -22,7 +22,39 @@ func requestNodeIdentity(r *http.Request, fallbackName string) string {
 	return normalizeNodeIdentity(r.Header.Get("X-Node-ID"), fallbackName)
 }
 
-const maxNodeIdentityLength = 128
+const (
+	maxNodeIdentityLength = 128
+	// maxNodeTextLength and maxNodeErrorLength bound agent-reported status text.
+	maxNodeTextLength  = 256
+	maxNodeErrorLength = 1024
+	maxEndpointErrors  = 32
+)
+
+// clampHeartbeat bounds every agent-supplied string and map in a heartbeat
+// before it is retained in the node inventory.
+func clampHeartbeat(hb *models.HeartbeatPayload) {
+	for _, field := range []*string{
+		&hb.Version, &hb.GoVersion, &hb.BuildInfo,
+		&hb.ConfigRevision, &hb.DesiredConfigRevision, &hb.PreviousConfigRevision,
+	} {
+		*field = truncateString(*field, maxNodeTextLength)
+	}
+	for _, field := range []*string{
+		&hb.ConfigApplyError, &hb.LastIngestError, &hb.LastHeartbeatError, &hb.LastConfigSyncError,
+	} {
+		*field = truncateString(*field, maxNodeErrorLength)
+	}
+	if len(hb.Health) > maxNodeHealthEntries {
+		hb.Health = nil
+	}
+	if len(hb.ForwarderEndpointErrors) > maxEndpointErrors {
+		hb.ForwarderEndpointErrors = nil
+	}
+	for endpoint, message := range hb.ForwarderEndpointErrors {
+		delete(hb.ForwarderEndpointErrors, endpoint)
+		hb.ForwarderEndpointErrors[truncateString(endpoint, maxNodeTextLength)] = truncateString(message, maxNodeErrorLength)
+	}
+}
 
 func normalizeNodeIdentity(value, fallbackName string) string {
 	fallbackName = strings.TrimSpace(fallbackName)
@@ -54,13 +86,13 @@ func (s *Server) establishIngestNodeStatus(w http.ResponseWriter, r *http.Reques
 		status = *existing
 	}
 	if v := r.Header.Get("X-Node-Version"); v != "" {
-		status.Version = v
+		status.Version = truncateString(v, maxNodeTextLength)
 	}
 	if v := r.Header.Get("X-Go-Version"); v != "" {
-		status.GoVersion = v
+		status.GoVersion = truncateString(v, maxNodeTextLength)
 	}
 	if v := r.Header.Get("X-Node-Build"); v != "" {
-		status.BuildInfo = v
+		status.BuildInfo = truncateString(v, maxNodeTextLength)
 	}
 	return s.writeNodeStatusError(w, s.store.UpdateNodeStatus(identity, node, status))
 }
@@ -191,8 +223,8 @@ func (s *Server) handleHeartbeat(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	if hb.Node == "" {
-		http.Error(w, "missing node name", http.StatusBadRequest)
+	if hb.Node == "" || len(hb.Node) > maxNodeIdentityLength {
+		http.Error(w, "missing or oversized node name", http.StatusBadRequest)
 		return
 	}
 	identity := normalizeNodeIdentity(hb.NodeID, hb.Node)
@@ -228,6 +260,8 @@ func (s *Server) handleHeartbeat(w http.ResponseWriter, r *http.Request) {
 	if hb.BuildInfo == "" && buildInfo != "" {
 		hb.BuildInfo = buildInfo
 	}
+
+	clampHeartbeat(&hb)
 
 	clockSkewMS := int64(0)
 	if !hb.SentAt.IsZero() {
@@ -271,9 +305,7 @@ func (s *Server) handleHeartbeat(w http.ResponseWriter, r *http.Request) {
 	}
 
 	// Also store upstream health if provided
-	if len(hb.Health) > 0 {
-		s.store.SetUpstreamHealth(identity, hb.Health)
-	}
+	s.storeNodeHealth(identity, hb.Health)
 
 	log.Printf("[INFO] Heartbeat received from node %s (v%s, %d goroutines, %.1fMB mem)", // #nosec G706 -- CR/LF stripped by sanitizeLogValue; gosec taint analysis cannot see through the helper
 		sanitizeLogValue(hb.Node), sanitizeLogValue(hb.Version), hb.Goroutines, hb.MemoryMB)

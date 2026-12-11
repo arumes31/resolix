@@ -58,10 +58,14 @@ func TestCSPMiddleware(t *testing.T) {
 	csp := recorder.Header().Get("Content-Security-Policy")
 	if !strings.Contains(csp, "script-src 'nonce-"+observedNonce+"'") ||
 		!strings.Contains(csp, "style-src 'self' 'nonce-"+observedNonce+"'") ||
+		!strings.Contains(csp, "object-src 'none'") ||
+		!strings.Contains(csp, "base-uri 'self'") ||
+		!strings.Contains(csp, "form-action 'self'") ||
 		!strings.Contains(csp, "frame-ancestors 'none'") {
 		t.Fatalf("CSP does not contain the required directives: %q", csp)
 	}
 	wantHeaders := map[string]string{
+		"Strict-Transport-Security":    "max-age=31536000",
 		"X-Content-Type-Options":       "nosniff",
 		"X-Frame-Options":              "DENY",
 		"Referrer-Policy":              "same-origin",

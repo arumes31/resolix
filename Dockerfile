@@ -5,7 +5,7 @@ ARG VERSION=2.4.28
 # Stage 1: Build
 # Build stages run natively on the build host and cross-compile for the target
 # platform, avoiding slow QEMU emulation in multi-arch image builds.
-FROM --platform=$BUILDPLATFORM golang:1.27.4-alpine3.24@sha256:0a5f7fe796599ff487605987432e7619ae45beeb2fba4c2ce0b907879932aebf AS builder
+FROM --platform=$BUILDPLATFORM golang:1.27.5-alpine3.24@sha256:b06f2e2c1335c73a9a528db388690cf5190e2d93d1352bfe962ddd2cfc21b968 AS builder
 
 ARG TARGETOS
 ARG TARGETARCH
@@ -35,7 +35,7 @@ RUN CGO_ENABLED=0 GOOS=${TARGETOS:-linux} GOARCH=${TARGETARCH} go build -trimpat
 # CVE-2026-78662 and CVE-2026-56855 in SSH. Patch this separate module as well.
 # The upgraded x/crypto raises the required golang.org/x/term version; record
 # its go.sum entry explicitly so the build does not depend on a warm cache.
-FROM --platform=$BUILDPLATFORM golang:1.27.4-alpine3.24@sha256:0a5f7fe796599ff487605987432e7619ae45beeb2fba4c2ce0b907879932aebf AS tailscale-builder
+FROM --platform=$BUILDPLATFORM golang:1.27.5-alpine3.24@sha256:b06f2e2c1335c73a9a528db388690cf5190e2d93d1352bfe962ddd2cfc21b968 AS tailscale-builder
 
 ARG TARGETOS
 ARG TARGETARCH
@@ -49,7 +49,7 @@ WORKDIR /src/tailscale
 RUN --mount=type=cache,target=/go/pkg/mod \
     --mount=type=cache,target=/root/.cache/go-build \
     go get golang.org/x/image@v0.45.0 golang.org/x/crypto@v0.58.1-0.20261009181718-2f1f834330b2 \
-      golang.org/x/net@v0.62.0 google.golang.org/grpc@v1.83.1 \
+      golang.org/x/net@v0.64.0 google.golang.org/grpc@v1.83.1 \
     && go mod download golang.org/x/term \
     && CGO_ENABLED=0 GOOS=${TARGETOS:-linux} GOARCH=${TARGETARCH} go build -trimpath \
       -ldflags="-s -w -X tailscale.com/version.longStamp=1.102.3 -X tailscale.com/version.shortStamp=1.102.3 -X tailscale.com/version.gitCommitStamp=53a0d659afa51835dd7a9283873cca44261454f8" \

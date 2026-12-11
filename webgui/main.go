@@ -89,8 +89,14 @@ func cspMiddleware(next http.Handler) http.Handler {
 			"font-src 'self'; " +
 			"img-src 'self' data:; " +
 			"connect-src 'self'; " +
+			"object-src 'none'; " +
+			"base-uri 'self'; " +
+			"form-action 'self'; " +
 			"frame-ancestors 'none'"
 		w.Header().Set("Content-Security-Policy", csp)
+		// Browsers ignore HSTS on plain HTTP and on IP-literal hosts, so this
+		// only takes effect behind a TLS-terminating proxy with a hostname.
+		w.Header().Set("Strict-Transport-Security", "max-age=31536000")
 		w.Header().Set("X-Content-Type-Options", "nosniff")
 		w.Header().Set("X-Frame-Options", "DENY")
 		w.Header().Set("Referrer-Policy", "same-origin")
@@ -244,6 +250,10 @@ func runApplication(cfg *config.Config, sigChan <-chan os.Signal) {
 
 	// Items 90, 91, 94: Wire forwarder sync callbacks for agent mode
 	fwd.SetDNSRoutesFn(func(routes map[string]string) {
+		if !validSyncedRoutes(routes) {
+			logger.Warning("Rejected DNS routes from controller: invalid pattern or upstream")
+			return
+		}
 		if err := dr.SetRoutes(routes); err != nil {
 			logger.Warning("Failed to sync DNS routes from controller: %v", err)
 		}
@@ -253,6 +263,10 @@ func runApplication(cfg *config.Config, sigChan <-chan os.Signal) {
 	})
 	fwd.SetMagicDNSFn(magicDNSStore.Apply)
 	fwd.SetUpstreamHealthFn(func(node string, health map[string]float64) {
+		// This node's own entry comes from its local checker, never the controller.
+		if node == cfg.NodeName {
+			return
+		}
 		store.SetUpstreamHealth(node, health)
 	})
 

@@ -462,13 +462,20 @@ func (f *Forwarder) syncDNSRoutes(client *http.Client) {
 	}
 
 	f.syncMu.Lock()
-	f.syncedRoutes = result.Routes
 	fn := f.setDNSRoutesFn
 	f.syncMu.Unlock()
 
+	// Apply first: rejected routes must not be reported as synced.
 	if fn != nil {
-		fn(result.Routes)
+		if err := fn(result.Routes); err != nil {
+			f.recordEndpoint("sync:dns-routes", started, err)
+			log.Printf("[WARN] Rejected DNS routes from controller: %v", err)
+			return
+		}
 	}
+	f.syncMu.Lock()
+	f.syncedRoutes = result.Routes
+	f.syncMu.Unlock()
 	f.recordEndpoint("sync:dns-routes", started, nil)
 
 	log.Printf("[INFO] Synced %d DNS routes from controller", len(result.Routes))

@@ -59,6 +59,17 @@ func setupFilterEngine(ctx context.Context, cfg *config.Config, srv *api.Server)
 	return eng, subscriptions
 }
 
+// validSyncedRoutes applies the controller API's route validation to routes an
+// agent receives over sync, so a bad payload cannot replace working routes.
+func validSyncedRoutes(routes map[string]string) bool {
+	for pattern, raw := range routes {
+		if _, err := upstream.Parse(raw); err != nil || strings.TrimSpace(pattern) == "" {
+			return false
+		}
+	}
+	return true
+}
+
 // parseTemplates parses the embedded HTML templates, exiting fatally on error.
 func parseTemplates() *template.Template {
 	tmpl, err := template.ParseFS(embedFS, "templates/*.html")

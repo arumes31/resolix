@@ -31,6 +31,13 @@ func (s *Store) SetUpstreamHealth(node string, health map[string]float64) {
 	}
 
 	s.nodeUpstreamHealth[node] = health
+	// Drop history for upstreams the node no longer reports, so renamed keys
+	// cannot accumulate.
+	for ip := range s.nodeUpstreamHealthHistory[node] {
+		if _, reported := health[ip]; !reported {
+			delete(s.nodeUpstreamHealthHistory[node], ip)
+		}
+	}
 	for ip, lat := range health {
 		hist := s.nodeUpstreamHealthHistory[node][ip]
 		hist = append(hist, lat)
@@ -136,6 +143,10 @@ func (s *Store) evictOfflineNodeLocked() bool {
 	name := s.nodeStatuses[oldest].Name
 	delete(s.nodeStatuses, oldest)
 	s.unindexNodeNameLocked(name, oldest)
+	s.healthMu.Lock()
+	delete(s.nodeUpstreamHealth, oldest)
+	delete(s.nodeUpstreamHealthHistory, oldest)
+	s.healthMu.Unlock()
 	return true
 }
 

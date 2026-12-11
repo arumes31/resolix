@@ -7,7 +7,6 @@ package filter
 import (
 	"bufio"
 	"fmt"
-	"log"
 	"net"
 	"regexp"
 	"regexp/syntax"
@@ -170,7 +169,6 @@ func parseLine(line string) (rule Rule, exception, ok bool) {
 		}
 		re, insts, err := compileBoundedRegex(pattern)
 		if err != nil {
-			log.Printf("[DEBUG] filter: skipping invalid regex rule %q: %v", raw, err)
 			return Rule{}, false, false
 		}
 		return Rule{Raw: raw, kind: kindRegex, re: re, insts: insts}, exception, true

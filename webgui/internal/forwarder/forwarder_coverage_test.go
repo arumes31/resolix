@@ -14,7 +14,7 @@ import (
 func TestForwarderCallbacksAndSynchronizedSnapshots(t *testing.T) {
 	forwarder := NewForwarder(&config.Config{Mode: config.ModeController, HistoryDir: t.TempDir(), NodeID: "node-1"})
 	t.Cleanup(forwarder.Stop)
-	forwarder.SetDNSRoutesFn(func(map[string]string) {})
+	forwarder.SetDNSRoutesFn(func(map[string]string) error { return nil })
 	forwarder.SetAliasesFn(func(map[string]string) {})
 	forwarder.SetUpstreamHealthFn(func(string, map[string]float64) {})
 	forwarder.SetDNSConfigFn(func(configsync.Snapshot) error { return nil })

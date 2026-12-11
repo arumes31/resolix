@@ -280,6 +280,11 @@ func normalizeRecord(record Record) (Record, error) {
 	if err != nil || (record.Type == "A" && !address.Is4()) || (record.Type == "AAAA" && !address.Is6()) {
 		return Record{}, errors.New("magicdns record value is invalid")
 	}
+	// Agents apply controller snapshots through this path, so enforce here
+	// that MagicDNS can only ever answer with tailnet addresses.
+	if !tailscaleIPv4.Contains(address) && !tailscaleIPv6.Contains(address) {
+		return Record{}, errors.New("magicdns record value is outside the tailnet ranges")
+	}
 	record.Value = address.String()
 	return record, nil
 }

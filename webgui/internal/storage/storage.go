@@ -26,7 +26,11 @@ const (
 	// per-client rolling counters. Admitting a new identity at capacity evicts
 	// the least recently seen clientStatsEvictFraction of identities at once
 	// so the sort cost is amortized across many admissions.
-	maxClientStats           = 8192
+	maxClientStats = 8192
+	// maxTypeCounts bounds the per-query-type counters; overflowStatsKey
+	// collects whatever no longer fits a bounded statistics map.
+	maxTypeCounts            = 256
+	overflowStatsKey         = "other"
 	clientStatsEvictFraction = 8
 )
 
@@ -255,9 +259,13 @@ func (s *Store) Init() {
 		for rows.Next() {
 			var t string
 			var count int
-			if err := rows.Scan(&t, &count); err == nil {
-				s.typeCounts[t] = count
+			if err := rows.Scan(&t, &count); err != nil {
+				continue
 			}
+			if len(s.typeCounts) >= maxTypeCounts {
+				t = overflowStatsKey
+			}
+			s.typeCounts[t] += count
 		}
 		if err := rows.Err(); err != nil {
 			log.Printf("Error iterating warmup rows: %v", err)
@@ -357,6 +365,16 @@ func (s *Store) AddEvent(e models.QueryEvent) models.QueryEvent {
 		nodeName = "local"
 	}
 	if s.nodeRPMBuckets[nodeName] == nil {
+		// Node names arrive from agents: fold the overflow into one bucket
+		// instead of growing these maps without limit.
+		if len(s.nodeRPMBuckets) >= MaxNodeStatuses {
+			s.pruneIdleNodeBucketsLocked(minuteStart)
+		}
+		if len(s.nodeRPMBuckets) >= MaxNodeStatuses {
+			nodeName = overflowStatsKey
+		}
+	}
+	if s.nodeRPMBuckets[nodeName] == nil {
 		s.nodeRPMBuckets[nodeName] = &[60]int{}
 		s.nodeRPMTimes[nodeName] = &[60]int64{}
 		s.nodeRPHBuckets[nodeName] = &[60]int{}
@@ -376,7 +394,11 @@ func (s *Store) AddEvent(e models.QueryEvent) models.QueryEvent {
 	}
 
 	// UX tracking
-	s.typeCounts[e.Type]++
+	if _, known := s.typeCounts[e.Type]; !known && len(s.typeCounts) >= maxTypeCounts {
+		s.typeCounts[overflowStatsKey]++
+	} else {
+		s.typeCounts[e.Type]++
+	}
 	if s.clientRPMBuckets[e.ClientIP] == nil {
 		if len(s.clientLastSeen) >= maxClientStats {
 			s.evictClientStatsLocked()
@@ -662,4 +684,25 @@ func (s *Store) deleteClientStatsLocked(client string) {
 	delete(s.clientRPMTimes, client)
 	delete(s.clientRPHBuckets, client)
 	delete(s.clientRPHTimes, client)
+}
+
+// pruneIdleNodeBucketsLocked drops per-node rate buckets with no event in the
+// last hour, so renamed or departed nodes free their slots. Callers must hold
+// the statistics lock.
+func (s *Store) pruneIdleNodeBucketsLocked(minuteStart int64) {
+	for name, times := range s.nodeRPHTimes {
+		active := false
+		for _, at := range times {
+			if minuteStart-at < 3600 {
+				active = true
+				break
+			}
+		}
+		if !active {
+			delete(s.nodeRPMBuckets, name)
+			delete(s.nodeRPMTimes, name)
+			delete(s.nodeRPHBuckets, name)
+			delete(s.nodeRPHTimes, name)
+		}
+	}
 }

@@ -506,9 +506,9 @@ Resolix is an administrative interface for your DNS, so it fails closed by defau
 | --- | --- |
 | Authentication | One admin account; bcrypt password hashing; constant-time credential checks; 256-bit random session tokens held in memory, with 12-hour idle and 24-hour absolute expiry; per-address exponential login backoff plus a shared failure budget |
 | Transport | Authenticated sessions are refused over plain HTTP (`426`); cookies are `Secure`, `HttpOnly`, `SameSite=Strict`; `Strict-Transport-Security` is sent on every response |
-| CSRF | Every state-changing request needs the session-bound `X-CSRF-Token` and must pass a `Sec-Fetch-Site`/`Origin` same-origin check |
+| CSRF | Every state-changing request must pass a `Sec-Fetch-Site`/`Origin` same-origin check and carry the session-bound CSRF token (`X-CSRF-Token` header or `csrf_token` form field). With `WEB_AUTH_DISABLED=true` there is no session, so only the same-origin check applies |
 | Browser hardening | Per-request nonce CSP (`script-src` nonce only, `object-src 'none'`, `base-uri 'self'`, `form-action 'self'`, `frame-ancestors 'none'`), `X-Frame-Options: DENY`, `nosniff`, `Referrer-Policy`, COOP and CORP; no CORS headers are ever emitted; no third-party scripts, fonts, or CDNs |
-| Input handling | All SQL is parameterized; every request body is size-limited; all dashboard output is HTML-escaped; subscription downloads block private and rebinding destinations and are capped at 64 MiB |
+| Input handling | All SQL is parameterized; every request body is size-limited; all dashboard output is HTML-escaped; subscription downloads are capped at 64 MiB and block private and rebinding destinations unless a source explicitly opts into private access |
 | Cluster trust | Agent endpoints require the `INGEST_SECRET` bearer token, compared in constant time. Agent-reported text, health maps, and node names are length- and count-bounded, and an agent cannot overwrite another node's own upstream-health view. Agents accept MagicDNS records only inside the Tailscale ranges and validate synchronized routes |
 | Container | Read-only root filesystem, `no-new-privileges`, digest-pinned base images, Tailscale built from a verified commit, dashboard port published on `127.0.0.1` only |
 | Supply chain | Actions pinned by commit SHA with read-only default tokens; CI runs govulncheck, gosec, CodeQL, Gitleaks, dependency review, and license checks |
@@ -519,7 +519,7 @@ Known limits you should plan around:
 - **Agents trust their controller.** A controller decides an agent's upstreams, rules, rewrites, and list sources (including sources marked for private access).
 - **Root by default.** The Resolix process runs as root inside the container unless you set `RESOLIX_UID` (for example `10001`) in `.env`; `tailscaled` always keeps root. Setting it is recommended.
 - **No row-level security or multi-user roles.** There is a single administrator and a local SQLite file, so database access control is the file's permissions: keep `history`, `config`, `tls`, and `tailscale` private to the service user.
-- **Query history is personal data.** Domains and client addresses are stored for 72 hours. Use per-client query-log exclusions for clients that must not be recorded.
+- **Query history is personal data.** Domains and client addresses are kept for a 72-hour retention target; expired rows are pruned in bounded batches, so deletion can lag slightly behind it. Use per-client query-log exclusions for clients that must not be recorded.
 
 Report vulnerabilities privately; see [`SECURITY.md`](SECURITY.md).
 
@@ -648,7 +648,7 @@ contrib/          validation, smoke tests, systemd unit
 
 1. Branch from `main`; `main` is never committed to directly.
 2. Run the checks locally (below), open a pull request, and wait for CI and review.
-3. Merges to `main` publish a `main`/commit-SHA image. Formal releases are cut by the manual **Create Release** workflow (see [Versions and releases](#versions-and-releases)).
+3. Merges to `main` that change more than documentation publish a `main`/commit-SHA image. Formal releases are cut by the manual **Create Release** workflow (see [Versions and releases](#versions-and-releases)).
 
 ### Coding standards
 

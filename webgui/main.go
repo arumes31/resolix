@@ -249,14 +249,11 @@ func runApplication(cfg *config.Config, sigChan <-chan os.Signal) {
 	forwarder.Version = Version
 
 	// Items 90, 91, 94: Wire forwarder sync callbacks for agent mode
-	fwd.SetDNSRoutesFn(func(routes map[string]string) {
+	fwd.SetDNSRoutesFn(func(routes map[string]string) error {
 		if !validSyncedRoutes(routes) {
-			logger.Warning("Rejected DNS routes from controller: invalid pattern or upstream")
-			return
+			return errors.New("invalid route pattern or upstream")
 		}
-		if err := dr.SetRoutes(routes); err != nil {
-			logger.Warning("Failed to sync DNS routes from controller: %v", err)
-		}
+		return dr.SetRoutes(routes)
 	})
 	fwd.SetAliasesFn(func(aliases map[string]string) {
 		cfg.SetClientAliases(aliases)

@@ -114,7 +114,8 @@ const (
 
 func truncateString(value string, limit int) string {
 	if len(value) > limit {
-		return value[:limit]
+		// Clone: a plain slice would keep the whole oversized string alive.
+		return strings.Clone(value[:limit])
 	}
 	return value
 }
@@ -135,16 +136,25 @@ func clampIngestEvent(event *models.QueryEvent) {
 // bounded map from an identity already in the node inventory, and never one
 // claiming this node's own name: the local pool reads its health from that key.
 func (s *Server) storeNodeHealth(identity string, health map[string]float64) {
-	if len(health) == 0 || len(health) > maxNodeHealthEntries ||
+	if len(health) == 0 || !boundedHealth(health) ||
 		identity == "" || identity == s.cfg.NodeName || s.store.GetNodeStatus(identity) == nil {
 		return
 	}
+	s.store.SetUpstreamHealth(identity, health)
+}
+
+// boundedHealth reports whether an agent-reported health map is small enough
+// to retain.
+func boundedHealth(health map[string]float64) bool {
+	if len(health) > maxNodeHealthEntries {
+		return false
+	}
 	for name := range health {
 		if len(name) > maxNodeHealthKey {
-			return
+			return false
 		}
 	}
-	s.store.SetUpstreamHealth(identity, health)
+	return true
 }
 
 func readRequestBody(w http.ResponseWriter, r *http.Request, maxBytes int64) ([]byte, error) {

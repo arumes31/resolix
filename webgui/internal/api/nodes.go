@@ -44,7 +44,7 @@ func clampHeartbeat(hb *models.HeartbeatPayload) {
 	} {
 		*field = truncateString(*field, maxNodeErrorLength)
 	}
-	if len(hb.Health) > maxNodeHealthEntries {
+	if !boundedHealth(hb.Health) {
 		hb.Health = nil
 	}
 	if len(hb.ForwarderEndpointErrors) > maxEndpointErrors {

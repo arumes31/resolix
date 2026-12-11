@@ -259,9 +259,13 @@ func (s *Store) Init() {
 		for rows.Next() {
 			var t string
 			var count int
-			if err := rows.Scan(&t, &count); err == nil {
-				s.typeCounts[t] = count
+			if err := rows.Scan(&t, &count); err != nil {
+				continue
 			}
+			if len(s.typeCounts) >= maxTypeCounts {
+				t = overflowStatsKey
+			}
+			s.typeCounts[t] += count
 		}
 		if err := rows.Err(); err != nil {
 			log.Printf("Error iterating warmup rows: %v", err)
@@ -363,6 +367,9 @@ func (s *Store) AddEvent(e models.QueryEvent) models.QueryEvent {
 	if s.nodeRPMBuckets[nodeName] == nil {
 		// Node names arrive from agents: fold the overflow into one bucket
 		// instead of growing these maps without limit.
+		if len(s.nodeRPMBuckets) >= MaxNodeStatuses {
+			s.pruneIdleNodeBucketsLocked(minuteStart)
+		}
 		if len(s.nodeRPMBuckets) >= MaxNodeStatuses {
 			nodeName = overflowStatsKey
 		}
@@ -677,4 +684,25 @@ func (s *Store) deleteClientStatsLocked(client string) {
 	delete(s.clientRPMTimes, client)
 	delete(s.clientRPHBuckets, client)
 	delete(s.clientRPHTimes, client)
+}
+
+// pruneIdleNodeBucketsLocked drops per-node rate buckets with no event in the
+// last hour, so renamed or departed nodes free their slots. Callers must hold
+// the statistics lock.
+func (s *Store) pruneIdleNodeBucketsLocked(minuteStart int64) {
+	for name, times := range s.nodeRPHTimes {
+		active := false
+		for _, at := range times {
+			if minuteStart-at < 3600 {
+				active = true
+				break
+			}
+		}
+		if !active {
+			delete(s.nodeRPMBuckets, name)
+			delete(s.nodeRPMTimes, name)
+			delete(s.nodeRPHBuckets, name)
+			delete(s.nodeRPHTimes, name)
+		}
+	}
 }

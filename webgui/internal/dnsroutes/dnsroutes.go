@@ -207,7 +207,7 @@ func (dr *DNSRoutes) SetRoutes(routesMap map[string]string) error {
 		if err != nil {
 			return err
 		}
-		if err := writeFileAtomic(dr.path, data, 0o644); err != nil {
+		if err := writeFileAtomic(dr.path, data, 0o600); err != nil {
 			return err
 		}
 		logger.Info("Saved %d DNS routes to %s", len(routesMap), dr.path)

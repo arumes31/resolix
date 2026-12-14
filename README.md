@@ -1,25 +1,65 @@
+<p align="center">
+  <img src="./assets/readme/hero.svg" width="100%" alt="Resolix: DNS clients on a tailnet query Resolix, which filters, rewrites and caches before forwarding to encrypted upstreams">
+</p>
+
+<p align="center">
+  <a href="https://github.com/arumes31/resolix/actions/workflows/go-checks.yml"><img alt="Go checks" src="https://img.shields.io/github/actions/workflow/status/arumes31/resolix/go-checks.yml?branch=main&label=checks&style=flat-square"></a>
+  <a href="https://go.dev/"><img alt="Go version" src="https://img.shields.io/github/go-mod/go-version/arumes31/resolix?filename=webgui%2Fgo.mod&style=flat-square"></a>
+  <a href="https://github.com/arumes31/resolix/releases/latest"><img alt="Latest release" src="https://img.shields.io/github/v/release/arumes31/resolix?style=flat-square"></a>
+  <a href="https://github.com/arumes31/resolix/pkgs/container/resolix"><img alt="Container" src="https://img.shields.io/badge/GHCR-ghcr.io%2Farumes31%2Fresolix-2496ED?style=flat-square&logo=docker"></a>
+  <a href="LICENSE"><img alt="License" src="https://img.shields.io/github/license/arumes31/resolix?style=flat-square"></a>
+</p>
+
+<p align="center">
+  <a href="#quick-start">Quick start</a> ·
+  <a href="#architecture">Architecture</a> ·
+  <a href="#security">Security</a> ·
+  <a href="#web-interface">Web interface</a> ·
+  <a href="#configuration-reference">Configuration</a> ·
+  <a href="#troubleshooting">Troubleshooting</a> ·
+  <a href="#development">Development</a>
+</p>
+
 # Resolix
 
-[![Go checks](https://img.shields.io/github/actions/workflow/status/arumes31/resolix/go-checks.yml?branch=main&label=checks&style=flat-square)](https://github.com/arumes31/resolix/actions/workflows/go-checks.yml)
-[![Go version](https://img.shields.io/github/go-mod/go-version/arumes31/resolix?filename=webgui%2Fgo.mod&style=flat-square)](https://go.dev/)
-[![Latest release](https://img.shields.io/github/v/release/arumes31/resolix?style=flat-square)](https://github.com/arumes31/resolix/releases/latest)
-[![Container](https://img.shields.io/badge/GHCR-ghcr.io%2Farumes31%2Fresolix-2496ED?style=flat-square&logo=docker)](https://github.com/arumes31/resolix/pkgs/container/resolix)
-[![License](https://img.shields.io/github/license/arumes31/resolix?style=flat-square)](LICENSE)
+Resolix is a self-hosted DNS resolver and control plane for Tailscale networks. Run one container per node: it answers DNS for your tailnet and LAN, blocks and rewrites what you tell it to, and gives you one dashboard and one configuration editor for every node in the cluster.
 
-Resolix is a self-hosted DNS control plane for Tailscale networks. One Go service provides DNS filtering, typed rewrites, encrypted DNS, per-client policy, distributed configuration, query history, and a live operations dashboard.
+<p align="center">
+  <img src="./assets/readme/dashboard.png" width="100%" alt="Resolix operations dashboard showing query volume, blocked-query rate, cache hit rate, query outcomes, and top blocked domains">
+</p>
 
 ## What you get
 
+**Resolve**
+
 - Embedded UDP/TCP DNS server built with [`miekg/dns`](https://github.com/miekg/dns); no dnsmasq sidecar.
 - UDP, TCP, DNS-over-TLS, and DNS-over-HTTPS upstreams with strict, parallel, and load-balanced selection.
+- In-memory TTL-aware cache with negative/SERVFAIL caching, request coalescing, prefetch, optimistic stale refresh, targeted invalidation, and per-record-type metrics.
+
+**Filter and rewrite**
+
 - First-class DNS blocklists and allowlists using Adblock, hosts, plain-domain, and RE2 rules; URL subscriptions support ETag/Last-Modified and keep the last good copy.
 - Source-aware A/AAAA/CNAME/PTR/MX/TXT/SRV and RCODE rewrites, safe search, private PTR, DNS64, DNSSEC passthrough, ACLs, and rate limiting.
 - Per-client filtering, safe search, upstreams, and query-log/statistics exclusions.
-- In-memory TTL-aware cache with negative/SERVFAIL caching, request coalescing, prefetch, optimistic stale refresh, targeted invalidation, and per-record-type metrics.
+
+**Operate**
+
 - SQLite history with incremental hourly aggregates, keyset filtering, bounded asynchronous batching, live SSE updates, storage pressure metrics, and retention maintenance.
 - A dedicated `/config` control plane for upstreams, routes, blocklists, allowlists, custom rules, rewrites, clients, and cache management.
 - Controller/Agent clusters with content-addressed configuration snapshots and visible revision drift.
 - Generated controller HTTPS with tailnet-restricted CA pinning, plus external reverse-proxy TLS and subpath support.
+
+## Technology stack
+
+| Layer | Technology |
+| --- | --- |
+| Language | Go 1.27 (single static binary, `CGO_ENABLED=0`) |
+| DNS | [`miekg/dns`](https://github.com/miekg/dns) 1.1 for the server and the UDP/TCP/DoT/DoH upstream clients |
+| Storage | SQLite through the pure-Go [`glebarez/go-sqlite`](https://github.com/glebarez/go-sqlite) driver; JSON files for managed configuration |
+| Web | Go `net/http` and `html/template`; dependency-free vanilla JavaScript and CSS embedded in the binary, no CDN assets |
+| Auth and TLS | `golang.org/x/crypto` bcrypt, in-memory sessions, generated TLS 1.3 controller CA |
+| Networking | Tailscale, built from source into the image |
+| Packaging | Multi-stage Docker build on digest-pinned Alpine 3.24, multi-platform images on GHCR |
 
 ## Quick start
 
@@ -244,6 +284,9 @@ The **Allowlists** panel accepts hosted Adblock, hosts-file, and plain-domain li
 
 ### Node, web, and cluster
 
+<details>
+<summary>Show variables</summary>
+
 | Variable | Description | Default |
 | --- | --- | --- |
 | `MODE` | `controller` or `agent` | `controller` |
@@ -272,7 +315,12 @@ The **Allowlists** panel accepts hosted Adblock, hosts-file, and plain-domain li
 | `HTTP_SHUTDOWN_TIMEOUT` | Graceful HTTP shutdown timeout | `10s` |
 | `SSE_KEEPALIVE_INTERVAL` | Live-event keepalive interval | `30s` |
 
+</details>
+
 ### DNS listeners, access, and encrypted DNS
+
+<details>
+<summary>Show variables</summary>
 
 | Variable | Description | Default |
 | --- | --- | --- |
@@ -297,7 +345,12 @@ The **Allowlists** panel accepts hosted Adblock, hosts-file, and plain-domain li
 | `DOT_PORT` | DoT port | `853` |
 | `TLS_CERT_FILE` / `TLS_KEY_FILE` | PEM certificate chain and private key | unset |
 
+</details>
+
 ### Upstreams, routing, and cache
+
+<details>
+<summary>Show variables</summary>
 
 | Variable | Description | Default |
 | --- | --- | --- |
@@ -319,7 +372,12 @@ The **Allowlists** panel accepts hosted Adblock, hosts-file, and plain-domain li
 | `DNS64` | Synthesize AAAA after empty AAAA responses | `false` |
 | `DNS64_PREFIXES` | Comma/space-separated IPv6 `/96` synthesis prefixes | `64:ff9b::/96` |
 
+</details>
+
 ### Filtering, rewrites, and clients
+
+<details>
+<summary>Show variables</summary>
 
 | Variable | Description | Default |
 | --- | --- | --- |
@@ -345,9 +403,14 @@ The **Allowlists** panel accepts hosted Adblock, hosts-file, and plain-domain li
 | `MAGICDNS_TTL` | TTL for imported A and AAAA answers | `60` |
 | `MAGICDNS_STATE_FILE` | Last-good imported record snapshot under `CONFIG_DIR` | `magicdns.json` |
 
+</details>
+
 Rewrites created in `/config` can apply to every client, only Tailscale address space (`100.64.0.0/10` and `fd7a:115c:a1e0::/48`), or custom IPv4/IPv6 CIDRs. Queries from other sources skip the rewrite and continue through normal filtering, cache, and upstream resolution. These restrictions are included in controller snapshots and synchronized to agents.
 
 ### Storage, logging, and synchronization
+
+<details>
+<summary>Show variables</summary>
 
 | Variable | Description | Default |
 | --- | --- | --- |
@@ -369,6 +432,8 @@ Rewrites created in `/config` can apply to every client, only Tailscale address 
 | `SYNC_UPSTREAM_HEALTH_INTERVAL` | Upstream-health synchronization interval | `1m` |
 | `NODE_OFFLINE_THRESHOLD` | Time without heartbeat before an agent is offline | `90s` |
 | `CLEANUP_INTERVAL` | Pending-query cleanup interval | `1h` |
+
+</details>
 
 See [`.env.example`](.env.example) for a copyable configuration with comments.
 
@@ -432,6 +497,31 @@ dns.example.com {
 ```
 
 If the proxy also exposes DoH, configure `DOH_AUTH_TOKEN` and forward `DOH_PATH` without stripping `BASE_URL`.
+
+## Security
+
+Resolix is an administrative interface for your DNS, so it fails closed by default. What is enforced in code:
+
+| Area | Control |
+| --- | --- |
+| Authentication | One admin account; bcrypt password hashing; constant-time credential checks; 256-bit random session tokens held in memory, with 12-hour idle and 24-hour absolute expiry; per-address exponential login backoff plus a shared failure budget |
+| Transport | Authenticated sessions are refused over plain HTTP (`426`); cookies are `Secure`, `HttpOnly`, `SameSite=Strict`; `Strict-Transport-Security` is sent on every response |
+| CSRF | Every state-changing request must pass a `Sec-Fetch-Site`/`Origin` same-origin check and carry the session-bound CSRF token (`X-CSRF-Token` header or `csrf_token` form field). With `WEB_AUTH_DISABLED=true` there is no session, so only the same-origin check applies |
+| Browser hardening | Per-request nonce CSP (`script-src` nonce only, `object-src 'none'`, `base-uri 'self'`, `form-action 'self'`, `frame-ancestors 'none'`), `X-Frame-Options: DENY`, `nosniff`, `Referrer-Policy`, COOP and CORP; no CORS headers are ever emitted; no third-party scripts, fonts, or CDNs |
+| Input handling | All SQL is parameterized; every request body is size-limited; all dashboard output is HTML-escaped; subscription downloads are capped at 64 MiB and block private and rebinding destinations unless a source explicitly opts into private access |
+| Cluster trust | Agent endpoints require the `INGEST_SECRET` bearer token, compared in constant time. Agent-reported text, health maps, and node names are length- and count-bounded, and an agent cannot overwrite another node's own upstream-health view. Agents accept MagicDNS records only inside the Tailscale ranges and validate synchronized routes |
+| Container | Read-only root filesystem, `no-new-privileges`, digest-pinned base images, Tailscale built from a verified commit, dashboard port published on `127.0.0.1` only |
+| Supply chain | Actions pinned by commit SHA with read-only default tokens; CI runs govulncheck, gosec, CodeQL, Gitleaks, dependency review, and license checks |
+
+Known limits you should plan around:
+
+- **One shared cluster secret.** Every agent holds the same `INGEST_SECRET`; a compromised agent can submit forged query events and status for any agent identity. Treat agents as trusted hosts and rotate the secret if one is lost.
+- **Agents trust their controller.** A controller decides an agent's upstreams, rules, rewrites, and list sources (including sources marked for private access).
+- **Root by default.** The Resolix process runs as root inside the container unless you set `RESOLIX_UID` (for example `10001`) in `.env`; `tailscaled` always keeps root. Setting it is recommended.
+- **No row-level security or multi-user roles.** There is a single administrator and a local SQLite file, so database access control is the file's permissions: keep `history`, `config`, `tls`, and `tailscale` private to the service user.
+- **Query history is personal data.** Domains and client addresses are kept for a 72-hour retention target; expired rows are pruned in bounded batches, so deletion can lag slightly behind it. Use per-client query-log exclusions for clients that must not be recorded.
+
+Report vulnerabilities privately; see [`SECURITY.md`](SECURITY.md).
 
 ## Data, backup, and upgrades
 
@@ -533,15 +623,52 @@ Common startup failures:
 
 ## Development
 
+### Project structure
+
+```text
+webgui/
+  main.go, setup.go, env.go   process wiring, CSP middleware, bootstrap
+  internal/
+    api/          HTTP handlers, sessions, CSRF, SSE, DoH, metrics
+    dnsserver/    listeners, ACL, rate limit, cache, request pipeline
+    upstream/     UDP/TCP/DoT/DoH pool, bootstrap, probing
+    filter/       rule engine, subscriptions, rollback history
+    rewrites/ clients/ dnsroutes/ dnssettings/ policy/   managed DNS configuration
+    storage/ db/  SQLite history, aggregates, retention
+    forwarder/ configsync/ controllertls/   agent-to-controller transport and trust
+    magicdns/     Tailscale device import
+  templates/      server-rendered pages
+  static/         embedded JS, CSS, fonts
+  test/           frontend unit tests (node --test)
+contrib/          validation, smoke tests, systemd unit
+.github/workflows CI, image publishing, release, security scans
+```
+
+### Workflow
+
+1. Branch from `main`; `main` is never committed to directly.
+2. Run the checks locally (below), open a pull request, and wait for CI and review.
+3. Merges to `main` that change more than documentation publish a `main`/commit-SHA image. Formal releases are cut by the manual **Create Release** workflow (see [Versions and releases](#versions-and-releases)).
+
+### Coding standards
+
+- `gofmt`-clean Go, linted with golangci-lint v2 (`gocritic`, `gocyclo` at 25, `gosec`, `misspell`, `revive`, `unparam`); configuration in [`webgui/.golangci.yml`](webgui/.golangci.yml).
+- Files stay reviewable: `webgui/architecture_test.go` fails the build above 1000 lines of Go, 600 of JavaScript, 800 of HTML, or 1200 of CSS per file. Split by responsibility instead of raising a limit.
+- Every state-changing handler checks the method, calls `checkCSRF`, and bounds its body with `http.MaxBytesReader`; follow an existing handler such as `handleRewrites` in [`webgui/internal/api/filtering.go`](webgui/internal/api/filtering.go).
+- Frontend code escapes every interpolated value with `escapeHtml` and loads nothing from external origins. Scripts and styles carry the per-request CSP nonce; inline event handlers are not allowed.
+- GitHub Actions are pinned by commit SHA.
+
+### Testing
+
 ```bash
 bash ./contrib/validate.sh all
 ```
 
-The validator installs pinned analysis tools into a temporary cache and runs formatting, module integrity, `go vet`, build, race tests, at least 45% coverage, golangci-lint, govulncheck, gosec, dependency-license checks, GitHub workflow linting, and frontend tests. Individual checks can be selected with `core`, `lint`, `security`, `licenses`, `workflows`, or `frontend`. CI also runs a Docker smoke test covering allowed and blocked queries over UDP, TCP, DoH, and DoT.
+The validator installs pinned analysis tools into a private per-user cache and runs formatting, module integrity, `go vet`, build, race tests, at least 45% coverage, golangci-lint, govulncheck, gosec, dependency-license checks, GitHub workflow linting, and frontend tests. Individual checks can be selected with `core`, `lint`, `security`, `licenses`, `workflows`, or `frontend`. Go tests are table-driven and sit next to the code they cover; frontend tests use the built-in Node test runner. CI also runs a Docker smoke test covering allowed and blocked queries over UDP, TCP, DoH, and DoT.
 
 ## Contributing
 
-Open an issue before a large behavior or architecture change. Keep pull requests focused, include tests for changed behavior, and run the development checks above.
+Open an issue before a large behavior or architecture change. Keep pull requests focused, include tests for changed behavior, and run the checks above. Report vulnerabilities privately as described in [`SECURITY.md`](SECURITY.md).
 
 ## License
 

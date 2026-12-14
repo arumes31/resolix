@@ -15,7 +15,7 @@ function formatNumber(num) {
     if (num >= 1000) {
         return (num / 1000).toFixed(1).replace(/\.0$/, '') + 'k';
     }
-    return num;
+    return String(Number(num) || 0);
 }
 
 function getRelativeTime(timestamp) {
@@ -268,7 +268,7 @@ function createRowHtml(e) {
     const latencyText = e.latencyFormatted || (hasLatency ? Number(e.latency_ms).toFixed(1) + 'ms' : '-');
     const timeStr = new Date(e.unix_time * 1000).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: false });
     const relTime = getRelativeTime(e.unix_time);
-    const action = e.user_rule_action || (e.blocked ? 'unblock' : 'block');
+    const action = (e.user_rule_action ? e.user_rule_action === 'unblock' : e.blocked) ? 'unblock' : 'block';
     const actionLabel = action === 'unblock' ? 'Allow' : 'Block';
     const node = e.node || 'local';
     const cells = {

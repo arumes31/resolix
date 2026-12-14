@@ -22,6 +22,10 @@ func (c *Config) VerifyConfig() ([]string, []string) {
 	if c.Mode != "" && c.Mode != ModeController && c.Mode != ModeAgent {
 		errs = append(errs, "MODE must be controller or agent")
 	}
+	// The controller rejects longer names, and agents would then lose events.
+	if len(c.NodeName) > 128 {
+		errs = append(errs, "NODE_NAME must be at most 128 bytes")
+	}
 
 	// 1. Persistent state is writable. Controllers need their database path;
 	// agents need only HistoryDir for node identity and the forwarder backlog.

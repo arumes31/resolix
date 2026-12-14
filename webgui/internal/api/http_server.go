@@ -25,9 +25,8 @@ func (s *Server) SetStaticHandler(static http.Handler, cspMW func(http.Handler) 
 
 func (s *Server) maxBytesMiddleware(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if r.Method == http.MethodPost {
-			r.Body = http.MaxBytesReader(w, r.Body, s.cfg.MaxRequestSize)
-		}
+		// Every method: PUT, PATCH and DELETE bodies are attacker-sized too.
+		r.Body = http.MaxBytesReader(w, r.Body, s.cfg.MaxRequestSize)
 		next.ServeHTTP(w, r)
 	})
 }

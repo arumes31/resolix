@@ -109,7 +109,7 @@ type Forwarder struct {
 	syncMu        sync.RWMutex
 
 	// DNSRoutes and ClientAliases setters for applying synced data
-	setDNSRoutesFn      func(routes map[string]string)
+	setDNSRoutesFn      func(routes map[string]string) error
 	setAliasesFn        func(aliases map[string]string)
 	setUpstreamHealthFn func(node string, health map[string]float64)
 	setDNSConfigFn      func(snapshot configsync.Snapshot) error
@@ -225,7 +225,7 @@ func (f *Forwarder) enabled() bool {
 }
 
 // SetDNSRoutesFn sets the callback for applying synced DNS routes (Item 91).
-func (f *Forwarder) SetDNSRoutesFn(fn func(routes map[string]string)) {
+func (f *Forwarder) SetDNSRoutesFn(fn func(routes map[string]string) error) {
 	f.syncMu.Lock()
 	defer f.syncMu.Unlock()
 	f.setDNSRoutesFn = fn

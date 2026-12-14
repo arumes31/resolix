@@ -3,12 +3,16 @@ services:
     image: ghcr.io/arumes31/resolix:${IMAGE_VERSION:?set IMAGE_VERSION to a pinned release tag such as 2.3.7}
     container_name: resolix
     read_only: true
+    security_opt:
+      - no-new-privileges:true
     tmpfs:
       - /tmp:rw,noexec,nosuid,nodev,size=32m
       - /var/run/tailscale:rw,nosuid,nodev,size=8m,mode=0750
     environment:
       - TS_AUTHKEY=${TS_AUTHKEY}
       - TS_AUTHKEY_FILE=${TS_AUTHKEY_FILE:-}
+      - RESOLIX_UID=${RESOLIX_UID:-}
+      - RESOLIX_GID=${RESOLIX_GID:-}
       - DOMAINS=.internal.net:100.1.2.3,app.example.com:100.4.5.6
       - UPSTREAM_DNS=8.8.8.8 8.8.4.4
       - HEALTHCHECK_DOMAIN=google.com

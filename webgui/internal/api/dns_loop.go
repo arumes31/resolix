@@ -97,5 +97,5 @@ func (s *Server) checkDNSLoop() {
 	}
 }
 
-// maxBytesMiddleware limits the size of request bodies for POST endpoints.
+// maxBytesMiddleware limits the size of request bodies for every method.
 // It uses http.MaxBytesReader to enforce the configured maximum body size.

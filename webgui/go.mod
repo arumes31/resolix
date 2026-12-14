@@ -5,8 +5,8 @@ go 1.27.5
 require (
 	github.com/glebarez/go-sqlite v1.23.0
 	github.com/miekg/dns v1.1.74
-	golang.org/x/crypto v0.60.0
-	golang.org/x/net v0.64.0
+	golang.org/x/crypto v0.61.0
+	golang.org/x/net v0.65.0
 	golang.org/x/sys v0.51.0
 )
 

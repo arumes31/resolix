@@ -34,6 +34,7 @@ RUN CGO_ENABLED=0 GOOS=${TARGETOS:-linux} GOARCH=${TARGETARCH} go build -trimpat
 # (CVE-2026-46602), and its source selects x/crypto v0.54.0, affected by
 # CVE-2026-78662 and CVE-2026-56855 in SSH. Patch this separate module as well.
 # klauspost/compress is raised past CVE-2026-116591 (zstd) used by tailscaled.
+# insomniacslk/dhcp is raised to the first release fixing GHSA-jp3c-6v3g-mpxv.
 # The upgraded x/crypto raises the required golang.org/x/term and x/sync
 # versions; record their go.sum entries explicitly so the build does not
 # depend on a warm module cache.
@@ -53,6 +54,7 @@ RUN --mount=type=cache,target=/go/pkg/mod \
     go get golang.org/x/image@v0.45.0 golang.org/x/crypto@v0.60.0 \
       golang.org/x/net@v0.64.0 google.golang.org/grpc@v1.83.1 \
       github.com/klauspost/compress@v1.20.2 \
+      github.com/insomniacslk/dhcp@v0.0.0-20260719225207-c76316d4aa82 \
     && go mod download golang.org/x/term golang.org/x/sync \
     && CGO_ENABLED=0 GOOS=${TARGETOS:-linux} GOARCH=${TARGETARCH} go build -trimpath \
       -ldflags="-s -w -X tailscale.com/version.longStamp=1.102.3 -X tailscale.com/version.shortStamp=1.102.3 -X tailscale.com/version.gitCommitStamp=53a0d659afa51835dd7a9283873cca44261454f8" \
@@ -76,7 +78,7 @@ LABEL org.opencontainers.image.title="Resolix" \
 
 # Install runtime dependencies (including those required by Tailscale)
 RUN apk upgrade --no-cache \
-    && apk add --no-cache bash bind-tools ca-certificates iptables iproute2 ip6tables setpriv
+    && apk add --no-cache bash bind-tools ca-certificates iptables iproute2 ip6tables setpriv 'libxml2>=2.13.9-r5'
 
 # Copy the patched Tailscale binaries built above.
 COPY --from=tailscale-builder /out/tailscale /usr/bin/tailscale

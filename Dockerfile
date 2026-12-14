@@ -34,6 +34,7 @@ RUN CGO_ENABLED=0 GOOS=${TARGETOS:-linux} GOARCH=${TARGETARCH} go build -trimpat
 # (CVE-2026-46602), and its source selects x/crypto v0.54.0, affected by
 # CVE-2026-78662 and CVE-2026-56855 in SSH. Patch this separate module as well.
 # klauspost/compress is raised past CVE-2026-116591 (zstd) used by tailscaled.
+# insomniacslk/dhcp is raised to the first release fixing GHSA-jp3c-6v3g-mpxv.
 # The upgraded x/crypto raises the required golang.org/x/term and x/sync
 # versions; record their go.sum entries explicitly so the build does not
 # depend on a warm module cache.

@@ -52,9 +52,10 @@ func TestEnvironmentDefaultDocumentationConsistency(t *testing.T) {
 		return string(data)
 	}
 
-	defaults := parseREADMEEnvironmentDefaults(readFile("README.md"))
+	const operatorGuide = "docs/operator-guide.md"
+	defaults := parseOperatorGuideEnvironmentDefaults(readFile(operatorGuide))
 	if len(defaults) < 30 {
-		t.Fatalf("parsed only %d literal README environment defaults; table format may have changed", len(defaults))
+		t.Fatalf("parsed only %d literal operator guide environment defaults; table format may have changed", len(defaults))
 	}
 	sources := []struct {
 		name    string
@@ -73,7 +74,7 @@ func TestEnvironmentDefaultDocumentationConsistency(t *testing.T) {
 				continue
 			}
 			mismatches = append(mismatches, fmt.Sprintf(
-				"%s: %s default is %q in README, documented values are %v",
+				"%s: %s default is %q in the operator guide, documented values are %v",
 				source.name, variable, want, sortedEnvironmentValues(values),
 			))
 		}
@@ -84,7 +85,7 @@ func TestEnvironmentDefaultDocumentationConsistency(t *testing.T) {
 	}
 }
 
-func parseREADMEEnvironmentDefaults(content string) map[string]string {
+func parseOperatorGuideEnvironmentDefaults(content string) map[string]string {
 	rowPattern := regexp.MustCompile("^\\|\\s*`([A-Z][A-Z0-9_]*)`\\s*\\|.*\\|\\s*`([^`]*)`\\s*\\|\\s*$")
 	dynamic := map[string]bool{"unset": true, "automatic": true, "OS hostname": true}
 	defaults := make(map[string]string)

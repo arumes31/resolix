@@ -5,7 +5,7 @@ ARG VERSION=2.4.28
 # Stage 1: Build
 # Build stages run natively on the build host and cross-compile for the target
 # platform, avoiding slow QEMU emulation in multi-arch image builds.
-FROM --platform=$BUILDPLATFORM golang:1.27.5-alpine3.24@sha256:b06f2e2c1335c73a9a528db388690cf5190e2d93d1352bfe962ddd2cfc21b968 AS builder
+FROM --platform=$BUILDPLATFORM golang:1.27.5-alpine3.24@sha256:73ccbb50bd7aee45389a12248d61e76f144a841429551fd6208201b535b09868 AS builder
 
 ARG TARGETOS
 ARG TARGETARCH
@@ -38,7 +38,7 @@ RUN CGO_ENABLED=0 GOOS=${TARGETOS:-linux} GOARCH=${TARGETARCH} go build -trimpat
 # The upgraded x/crypto raises the required golang.org/x/term and x/sync
 # versions; record their go.sum entries explicitly so the build does not
 # depend on a warm module cache.
-FROM --platform=$BUILDPLATFORM golang:1.27.5-alpine3.24@sha256:b06f2e2c1335c73a9a528db388690cf5190e2d93d1352bfe962ddd2cfc21b968 AS tailscale-builder
+FROM --platform=$BUILDPLATFORM golang:1.27.5-alpine3.24@sha256:73ccbb50bd7aee45389a12248d61e76f144a841429551fd6208201b535b09868 AS tailscale-builder
 
 ARG TARGETOS
 ARG TARGETARCH
@@ -64,7 +64,7 @@ RUN --mount=type=cache,target=/go/pkg/mod \
       -o /out/tailscaled ./cmd/tailscaled
 
 # Stage 2: Final Image
-FROM alpine:3.25.0@sha256:69447917796609cfd4bc55d0e4989e311549510ca3c5ee4eb768e25dce5f78bc
+FROM alpine:3.25.1@sha256:deacde40308b959536d03736c06b3d40e090189155a25fe244ec5c606cf9dc2e
 
 ARG VERSION
 ARG BUILD_INFO=local
@@ -78,7 +78,8 @@ LABEL org.opencontainers.image.title="Resolix" \
 
 # Install runtime dependencies (including those required by Tailscale)
 RUN apk upgrade --no-cache \
-    && apk add --no-cache bash bind-tools ca-certificates iptables iproute2 ip6tables setpriv 'libxml2>=2.13.9-r5'
+    && apk add --no-cache bash bind-tools ca-certificates iptables iproute2 ip6tables setpriv 'libxml2>=2.13.9-r5' \
+        'busybox>=1.38.0-r13' 'busybox-binsh>=1.38.0-r13' 'ssl_client>=1.38.0-r13'
 
 # Copy the patched Tailscale binaries built above.
 COPY --from=tailscale-builder /out/tailscale /usr/bin/tailscale
